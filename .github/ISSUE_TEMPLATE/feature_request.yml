@@ -1,0 +1,28 @@
+name: Feature Request
+description: Propose a new exercise, sports-science metric, or UI refinement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Training / UX Problem
+      placeholder: What gap does this solve during a real gym session?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Minimal Solution
+      placeholder: Describe the cleanest offline-compatible approach.
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: IronTrack Constraints Check
+      options:
+        - label: Works 100% offline with zero network permissions
+          required: true
+        - label: Fits Ponytail minimalism (no heavy third-party frameworks)
+          required: true

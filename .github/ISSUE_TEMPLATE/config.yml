@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Architecture Documentation
+    url: https://github.com/Patopro05/IronTrack/blob/main/docs/ARCHITECTURE.md
+    about: Inspect IronTrack's offline-first architecture and module structure
+  - name: Sports Science Model
+    url: https://github.com/Patopro05/IronTrack/blob/main/docs/SPORTS_SCIENCE.md
+    about: Review RP MEV/MAV landmarks, hourly recovery formulas, and double progression rules

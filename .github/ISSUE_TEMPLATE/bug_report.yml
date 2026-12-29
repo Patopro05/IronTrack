@@ -1,0 +1,37 @@
+name: Bug Report
+description: Report a crash, calculation issue, or UI layout bug in IronTrack
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Provide minimal, reproducible details so the issue can be fixed cleanly.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      placeholder: Describe the observed behavior vs. expected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open tab ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version
+      placeholder: e.g., Samsung Galaxy A06 (SM-A065M), Android 16 / API 36
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logcat / Stack Trace (optional)
+      render: shell
