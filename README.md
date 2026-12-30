@@ -14,6 +14,16 @@ Built with zero frameworks, zero cloud accounts, zero telemetry, and a custom Wh
 
 ---
 
+## Interface Preview
+
+Captured directly on a Samsung Galaxy A06 (`SM-A065M`, Android 16 / API 36):
+
+| Today & Dynamic Progression | Sculpted Anatomy & Recovery | Offline Demo & Science Sheet |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/today.png" width="240" alt="Today Tab" /> | <img src="docs/screenshots/body_map.png" width="240" alt="Anatomical Body Map" /> | <img src="docs/screenshots/exercise_demo.png" width="240" alt="Exercise Demo and Mini Anatomy Sheet" /> |
+
+---
+
 ## Core Engineering Highlights
 
 - **Evidence-Based Hypertrophy Engine**: Implements Renaissance Periodization (`MEV` / `MAV`) weekly volume landmarks, fractional EMG/RP muscle weighting, sports-science hourly recovery curves (`36h` / `48h` / `54h` / `72h`), Schoenfeld compound vs. isolation rest intervals (`120-150s` vs. `60-90s`), and dynamic double progression (`LEVEL UP`, `PUSH REPS`, `HOLD`).
