@@ -214,4 +214,13 @@ class EngineTest {
         val availIds = Catalog.availableExercises(state).map { it.id }.toSet()
         assertTrue(rec.exercises.all { it.id in availIds })
     }
+
+    @Test
+    fun weightConversion_autoSyncsKgAndLbAccurately() {
+        assertEquals(0.0, Engine.kgToLb(0.0), 0.001)
+        assertEquals(0.0, Engine.lbToKg(0.0), 0.001)
+        assertEquals(110.2, Engine.kgToLb(50.0), 0.05)
+        assertEquals(20.4, Engine.lbToKg(45.0), 0.05)
+        assertEquals(45.4, Engine.lbToKg(100.0), 0.05)
+    }
 }

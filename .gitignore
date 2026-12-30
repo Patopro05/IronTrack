@@ -12,6 +12,9 @@ captures/
 # Local machine SDK/JDK configuration (never commit paths)
 local.properties
 
+# Private user workout backups & analytics (strictly local, never pushed)
+local_data/
+
 # Keystores and secrets
 *.jks
 *.keystore

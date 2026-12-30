@@ -142,3 +142,26 @@ data class AppState(
     var lastWorkoutMs: Long = 0L,
     var silentSkipCount: Int = 0
 )
+
+// Auto-saved in-progress workout snapshot so OS background kills (e.g. Spotify switch) never wipe active sets.
+data class DraftSet(
+    val weightKg: Double,
+    val reps: Int,
+    val targetReps: Int,
+    val done: Boolean
+)
+
+data class DraftExercise(
+    val exerciseId: String,
+    val sets: List<DraftSet>
+)
+
+data class ActiveSessionDraft(
+    val mode: String,
+    val title: String,
+    val targetEpochDay: Long,
+    val blocks: List<DraftExercise>,
+    val restEndEpochMs: Long = 0L,
+    val restExerciseName: String = "",
+    val updatedAtMs: Long = System.currentTimeMillis()
+)

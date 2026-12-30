@@ -9,6 +9,7 @@ import java.io.File
 
 object Store {
     private const val FILE_NAME = "irontrack.json"
+    private const val DRAFT_FILE = "active_draft.json"
     private const val CURRENT_SCHEMA = 2
 
     @Synchronized
@@ -26,6 +27,11 @@ object Store {
             Engine.ensureWeekPlan(state)
             state
         } catch (_: Exception) {
+            // Preserve unreadable raw file before fallback so history is never silently lost.
+            runCatching {
+                val backup = File(context.filesDir, "irontrack_backup_${System.currentTimeMillis()}.json")
+                file.copyTo(backup, overwrite = true)
+            }
             val fresh = defaultState()
             Engine.ensureWeekPlan(fresh)
             save(context, fresh)
@@ -42,6 +48,93 @@ object Store {
             target.writeText(tmp.readText())
             tmp.delete()
         }
+    }
+
+    @Synchronized
+    fun saveDraft(context: Context, draft: ActiveSessionDraft) {
+        val tmp = File(context.filesDir, "$DRAFT_FILE.tmp")
+        val target = File(context.filesDir, DRAFT_FILE)
+        val root = JSONObject().apply {
+            put("mode", draft.mode)
+            put("title", draft.title)
+            put("targetEpochDay", draft.targetEpochDay)
+            put("restEndEpochMs", draft.restEndEpochMs)
+            put("restExerciseName", draft.restExerciseName)
+            put("updatedAtMs", draft.updatedAtMs)
+            put("blocks", JSONArray().apply {
+                draft.blocks.forEach { blk ->
+                    put(JSONObject().apply {
+                        put("exerciseId", blk.exerciseId)
+                        put("sets", JSONArray().apply {
+                            blk.sets.forEach { s ->
+                                put(JSONObject().apply {
+                                    put("weightKg", s.weightKg)
+                                    put("reps", s.reps)
+                                    put("targetReps", s.targetReps)
+                                    put("done", s.done)
+                                })
+                            }
+                        })
+                    })
+                }
+            })
+        }
+        tmp.writeText(root.toString())
+        if (!tmp.renameTo(target)) {
+            target.writeText(tmp.readText())
+            tmp.delete()
+        }
+    }
+
+    @Synchronized
+    fun loadDraft(context: Context): ActiveSessionDraft? {
+        val file = File(context.filesDir, DRAFT_FILE)
+        if (!file.exists()) return null
+        return try {
+            val root = JSONObject(file.readText())
+            val mode = root.optString("mode", "")
+            if (mode.isBlank()) return null
+            val bArr = root.optJSONArray("blocks")
+            val blocks = mutableListOf<DraftExercise>()
+            if (bArr != null) {
+                for (i in 0 until bArr.length()) {
+                    val bo = bArr.getJSONObject(i)
+                    val sArr = bo.optJSONArray("sets")
+                    val sets = mutableListOf<DraftSet>()
+                    if (sArr != null) {
+                        for (j in 0 until sArr.length()) {
+                            val so = sArr.getJSONObject(j)
+                            sets.add(
+                                DraftSet(
+                                    weightKg = so.optDouble("weightKg", 0.0),
+                                    reps = so.optInt("reps", 0),
+                                    targetReps = so.optInt("targetReps", 10),
+                                    done = so.optBoolean("done", false)
+                                )
+                            )
+                        }
+                    }
+                    blocks.add(DraftExercise(bo.getString("exerciseId"), sets))
+                }
+            }
+            ActiveSessionDraft(
+                mode = mode,
+                title = root.optString("title", ""),
+                targetEpochDay = root.optLong("targetEpochDay", Engine.todayEpochDay()),
+                blocks = blocks,
+                restEndEpochMs = root.optLong("restEndEpochMs", 0L),
+                restExerciseName = root.optString("restExerciseName", ""),
+                updatedAtMs = root.optLong("updatedAtMs", System.currentTimeMillis())
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Synchronized
+    fun clearDraft(context: Context) {
+        File(context.filesDir, DRAFT_FILE).delete()
+        File(context.filesDir, "$DRAFT_FILE.tmp").delete()
     }
 
     private fun defaultState(): AppState = AppState(

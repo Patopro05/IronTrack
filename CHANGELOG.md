@@ -3,6 +3,14 @@
 All notable changes to IronTrack are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [4.1.0] - 2026-12-29
+
+### Added
+- Real-time active workout draft auto-save (`active_draft.json`) on every input, set toggle, and `onPause`/`onStop`, automatically restoring exercises, weights, reps, checked sets, and remaining rest timer if Android kills the app in the background (e.g., when switching to Spotify).
+- Dual synchronized `kg` and `lb` weight inputs inside every set row with instant bidirectional auto-conversion (`1 kg = 2.2046 lb`), storing canonical `kg` values cleanly.
+- `- Remove Set` button beside `+ Add Set` on every exercise card when more than one set is present.
+- Corruption-safe `Store.load()` raw backup (`irontrack_backup_<timestamp>.json`) before fallback so workout history is never silently lost.
+
 ## [4.0.0] - 2026-12-29
 
 ### Added

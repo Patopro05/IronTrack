@@ -61,6 +61,8 @@ class MainActivity : Activity() {
     private var activeEpochDay: Long = Engine.todayEpochDay()
     private val activeBlocks = mutableListOf<LiveExerciseBlock>()
     private var restTimer: CountDownTimer? = null
+    private var restEndEpochMs: Long = 0L
+    private var restExerciseName: String = ""
 
     data class LiveSetRow(
         var weightKg: Double,
@@ -108,7 +110,18 @@ class MainActivity : Activity() {
 
         buildShell()
         handleIncomingIntent(intent)
+        if (activeMode == null) restoreActiveDraftIfPresent()
         render()
+    }
+
+    override fun onPause() {
+        persistActiveDraft()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        persistActiveDraft()
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -243,6 +256,7 @@ class MainActivity : Activity() {
         renderNav()
         contentContainer.removeAllViews()
         if (activeMode != null) {
+            persistActiveDraft()
             renderActiveSession()
         } else {
             when (currentTab) {
@@ -466,8 +480,60 @@ class MainActivity : Activity() {
         exercises.forEach { ex -> activeBlocks.add(buildLiveBlock(ex)) }
         state.lastCheckInMs = System.currentTimeMillis()
         Store.save(this, state)
+        persistActiveDraft()
         CheckInReceiver.scheduleNextCheckIn(this)
         render()
+    }
+
+    private fun persistActiveDraft() {
+        val mode = activeMode
+        if (mode == null) {
+            Store.clearDraft(this)
+            return
+        }
+        val now = System.currentTimeMillis()
+        val draft = ActiveSessionDraft(
+            mode = mode,
+            title = activeTitle,
+            targetEpochDay = activeEpochDay,
+            blocks = activeBlocks.map { blk ->
+                DraftExercise(
+                    exerciseId = blk.exercise.id,
+                    sets = blk.sets.map { s -> DraftSet(s.weightKg, s.reps, s.targetReps, s.done) }
+                )
+            },
+            restEndEpochMs = if (restEndEpochMs > now) restEndEpochMs else 0L,
+            restExerciseName = if (restEndEpochMs > now) restExerciseName else ""
+        )
+        Store.saveDraft(this, draft)
+    }
+
+    private fun restoreActiveDraftIfPresent() {
+        val draft = Store.loadDraft(this) ?: return
+        val restored = draft.blocks.mapNotNull { blk ->
+            val ex = Catalog.findById(state, blk.exerciseId) ?: return@mapNotNull null
+            LiveExerciseBlock(
+                exercise = ex,
+                sets = blk.sets.map { s ->
+                    LiveSetRow(s.weightKg, s.reps, s.targetReps, s.done)
+                }.toMutableList(),
+                showGuide = false
+            )
+        }
+        if (restored.isEmpty() && draft.mode != "FREESTYLE") {
+            Store.clearDraft(this)
+            return
+        }
+        activeMode = draft.mode
+        activeTitle = draft.title
+        activeEpochDay = draft.targetEpochDay
+        activeBlocks.clear()
+        activeBlocks.addAll(restored)
+        val remainingSec = ((draft.restEndEpochMs - System.currentTimeMillis()) / 1000L).toInt()
+        if (remainingSec > 1) {
+            startRestTimer(remainingSec, draft.restExerciseName.ifBlank { "Set" })
+        }
+        Toast.makeText(this, "Resumed your active workout", Toast.LENGTH_SHORT).show()
     }
 
     private fun startBonusNeglectedWorkout() {
@@ -569,6 +635,7 @@ class MainActivity : Activity() {
             addSpace(4, metaCard)
             val noteInput = makeStyledInput(activeTitle, "e.g. Full Legs, Push Day, or Shoulders & Arms") {
                 activeTitle = it
+                persistActiveDraft()
             }
             metaCard.addView(noteInput)
             contentContainer.addView(metaCard)
@@ -683,12 +750,13 @@ class MainActivity : Activity() {
 
             addSpace(10, card)
             val hdr = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            hdr.addView(makeText("Set", 11f, cMuted).apply { layoutParams = LinearLayout.LayoutParams(dp(34), LinearLayout.LayoutParams.WRAP_CONTENT) })
-            hdr.addView(makeText("Weight (kg)", 11f, cMuted).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
-            hdr.addView(makeText("Reps (target ${ex.maxReps})", 11f, cMuted).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f) })
+            hdr.addView(makeText("#", 11f, cMuted).apply { layoutParams = LinearLayout.LayoutParams(dp(22), LinearLayout.LayoutParams.WRAP_CONTENT) })
+            hdr.addView(makeText("kg", 11f, cMuted).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            hdr.addView(makeText("lb (auto)", 11f, cGoldDeep, bold = true).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            hdr.addView(makeText("Reps (${ex.maxReps})", 11f, cMuted).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f) })
             hdr.addView(makeText("Done", 11f, cMuted).apply {
                 gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(dp(54), LinearLayout.LayoutParams.WRAP_CONTENT)
+                layoutParams = LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.WRAP_CONTENT)
             })
             card.addView(hdr)
             addSpace(4, card)
@@ -698,30 +766,69 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     background = roundedBg(if (row.done) cGreenTint else cBox, 10, if (row.done) cGreen else cBorder)
-                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
                 }
 
-                line.addView(makeText("#${setIdx + 1}", 13f, if (row.done) cGreen else cText, bold = true).apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(28), LinearLayout.LayoutParams.WRAP_CONTENT)
+                line.addView(makeText("${setIdx + 1}", 13f, if (row.done) cGreen else cText, bold = true).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(20), LinearLayout.LayoutParams.WRAP_CONTENT)
                 })
 
-                val weightInput = EditText(this).apply {
+                var syncingWeight = false
+                lateinit var kgInput: EditText
+                lateinit var lbInput: EditText
+
+                kgInput = EditText(this).apply {
                     setText(if (row.weightKg == 0.0) "" else Engine.formatWeight(row.weightKg))
-                    hint = "0"
+                    hint = "kg"
                     setHintTextColor(cMuted)
                     setTextColor(cText)
-                    textSize = 14f
+                    textSize = 13f
                     inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
                     background = roundedBg(cCard, 8, cBorder)
-                    setPadding(dp(8), dp(6), dp(8), dp(6))
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                        marginEnd = dp(6)
+                        marginEnd = dp(4)
                     }
-                    addTextChangedListener(simpleWatcher { s -> row.weightKg = s.toDoubleOrNull() ?: 0.0 })
+                    addTextChangedListener(simpleWatcher { s ->
+                        if (syncingWeight) return@simpleWatcher
+                        syncingWeight = true
+                        val kg = s.toDoubleOrNull() ?: 0.0
+                        row.weightKg = kg
+                        val lb = Engine.kgToLb(kg)
+                        lbInput.setText(if (lb == 0.0) "" else Engine.formatWeight(lb))
+                        syncingWeight = false
+                        persistActiveDraft()
+                    })
                 }
-                line.addView(weightInput)
 
-                val extraBadge = makeText("", 11f, cGreen, bold = true)
+                val initLb = Engine.kgToLb(row.weightKg)
+                lbInput = EditText(this).apply {
+                    setText(if (initLb == 0.0) "" else Engine.formatWeight(initLb))
+                    hint = "lb"
+                    setHintTextColor(cMuted)
+                    setTextColor(cGoldDeep)
+                    textSize = 13f
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+                    background = roundedBg(cCard, 8, cBorderStrong)
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = dp(5)
+                    }
+                    addTextChangedListener(simpleWatcher { s ->
+                        if (syncingWeight) return@simpleWatcher
+                        syncingWeight = true
+                        val lb = s.toDoubleOrNull() ?: 0.0
+                        val kg = Engine.lbToKg(lb)
+                        row.weightKg = kg
+                        kgInput.setText(if (kg == 0.0) "" else Engine.formatWeight(kg))
+                        syncingWeight = false
+                        persistActiveDraft()
+                    })
+                }
+                line.addView(kgInput)
+                line.addView(lbInput)
+
+                val extraBadge = makeText("", 10f, cGreen, bold = true)
                 fun updateExtraBadge() {
                     val extra = (row.reps - row.targetReps).coerceAtLeast(0)
                     extraBadge.text = if (extra > 0) "+$extra!" else ""
@@ -733,31 +840,33 @@ class MainActivity : Activity() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f).apply {
-                        marginEnd = dp(6)
+                        marginEnd = dp(4)
                     }
                 }
                 val repsInput = EditText(this).apply {
                     setText(row.reps.toString())
                     setTextColor(cText)
-                    textSize = 14f
+                    textSize = 13f
                     inputType = InputType.TYPE_CLASS_NUMBER
                     background = roundedBg(cCard, 8, cBorder)
-                    setPadding(dp(8), dp(6), dp(8), dp(6))
-                    layoutParams = LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    setPadding(dp(6), dp(6), dp(6), dp(6))
+                    layoutParams = LinearLayout.LayoutParams(dp(42), LinearLayout.LayoutParams.WRAP_CONTENT)
                     addTextChangedListener(simpleWatcher { s ->
                         row.reps = s.toIntOrNull() ?: 0
                         updateExtraBadge()
+                        persistActiveDraft()
                     })
                 }
                 val plusRep = makeChipButton("+1", cGoldTint, cGoldDeep, cBorderStrong) {
                     row.reps += 1
                     repsInput.setText(row.reps.toString())
                     updateExtraBadge()
+                    persistActiveDraft()
                 }
                 repsBox.addView(repsInput)
-                addHSpace(4, repsBox)
+                addHSpace(3, repsBox)
                 repsBox.addView(plusRep)
-                addHSpace(4, repsBox)
+                addHSpace(3, repsBox)
                 repsBox.addView(extraBadge)
                 line.addView(repsBox)
 
@@ -769,15 +878,17 @@ class MainActivity : Activity() {
                 ) {
                     row.done = !row.done
                     if (row.done && activeEpochDay == today) startRestTimer(restS, ex.name)
+                    persistActiveDraft()
                     render(scrollToTop = false)
                 }.apply {
-                    layoutParams = LinearLayout.LayoutParams(dp(50), LinearLayout.LayoutParams.WRAP_CONTENT)
+                    layoutParams = LinearLayout.LayoutParams(dp(46), LinearLayout.LayoutParams.WRAP_CONTENT)
                 }
                 line.addView(doneBtn)
                 card.addView(line)
                 addSpace(6, card)
             }
 
+            val setActionRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             val addSetBtn = makeChipButton("+ Add Set", cBox, cMuted, cBorder) {
                 val last = block.sets.lastOrNull()
                 block.sets.add(
@@ -788,9 +899,22 @@ class MainActivity : Activity() {
                         done = false
                     )
                 )
+                persistActiveDraft()
                 render(scrollToTop = false)
             }
-            card.addView(addSetBtn)
+            setActionRow.addView(addSetBtn)
+            if (block.sets.size > 1) {
+                addHSpace(8, setActionRow)
+                val removeSetBtn = makeChipButton("- Remove Set", cRedTint, cRed, null) {
+                    if (block.sets.size > 1) {
+                        block.sets.removeAt(block.sets.lastIndex)
+                        persistActiveDraft()
+                        render(scrollToTop = false)
+                    }
+                }
+                setActionRow.addView(removeSetBtn)
+            }
+            card.addView(setActionRow)
 
             contentContainer.addView(card)
             addSpace(12)
@@ -807,6 +931,7 @@ class MainActivity : Activity() {
             cancelRestTimer()
             activeMode = null
             activeBlocks.clear()
+            Store.clearDraft(this)
             render()
         })
     }
@@ -861,6 +986,7 @@ class MainActivity : Activity() {
         cancelRestTimer()
         activeMode = null
         activeBlocks.clear()
+        Store.clearDraft(this)
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         currentTab = 1
         render()
@@ -1316,6 +1442,9 @@ class MainActivity : Activity() {
 
     private fun startRestTimer(seconds: Int, exerciseName: String) {
         restTimer?.cancel()
+        restEndEpochMs = System.currentTimeMillis() + (seconds * 1000L)
+        restExerciseName = exerciseName
+        persistActiveDraft()
         restBar.visibility = View.VISIBLE
         restTimer = object : CountDownTimer(seconds * 1000L, 1000L) {
             override fun onTick(ms: Long) {
@@ -1323,6 +1452,8 @@ class MainActivity : Activity() {
                 restBarText.text = "Rest: ${sec}s  ($exerciseName)"
             }
             override fun onFinish() {
+                restEndEpochMs = 0L
+                restExerciseName = ""
                 restBar.visibility = View.GONE
                 vibrateShort()
                 Toast.makeText(this@MainActivity, "Rest done! Ready for next set.", Toast.LENGTH_SHORT).show()
@@ -1332,7 +1463,10 @@ class MainActivity : Activity() {
 
     private fun cancelRestTimer() {
         restTimer?.cancel()
+        restEndEpochMs = 0L
+        restExerciseName = ""
         restBar.visibility = View.GONE
+        if (activeMode != null) persistActiveDraft()
     }
 
     @Suppress("DEPRECATION")

@@ -526,6 +526,14 @@ object Engine {
         return StrengthRank(tier, score, avgGain, activeLogs.size, totalExtraReps, prCount, evolutions.take(6))
     }
 
+    const val LB_PER_KG = 2.2046226218
+
+    fun kgToLb(kg: Double): Double =
+        if (kg <= 0.0) 0.0 else ((kg * LB_PER_KG) * 10.0).roundToInt() / 10.0
+
+    fun lbToKg(lb: Double): Double =
+        if (lb <= 0.0) 0.0 else ((lb / LB_PER_KG) * 10.0).roundToInt() / 10.0
+
     fun formatWeight(w: Double): String =
         if (w % 1.0 == 0.0) w.toInt().toString() else String.format("%.1f", w)
 
