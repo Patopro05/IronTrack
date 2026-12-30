@@ -85,3 +85,11 @@ e1RM = reps * 1.5                   // bodyweight movements
 ```
 
 Personal records, average percentage gain across multi-session lifts, total logged workouts, and extra reps above target combine into private strength tiers (`WOOD`, `BRONZE`, `SILVER`, `GOLD`, `PLATINUM`, `DIAMOND`, `TITAN`) — both globally and per muscle group.
+
+---
+
+## 7. Exercise Selection & Machine Base-Weight Consistency
+
+- **Stretched-Position Hamstring Selection**: Seated Leg Curl (`seated_leg_curl`) is prioritized ahead of Lying Leg Curl based on Maeo et al. (2021), which demonstrated ~40% greater hamstring hypertrophy at ~90 deg hip flexion due to increased biarticular stretch.
+- **Machine Base Weight (Tare) Policy**: Plate-loaded machines have non-zero empty starting resistance (e.g., Seated Calf Raise lever = `11.3 kg`, 45 deg Leg Press sled = variable + `sin(45 deg) ~ 0.71` gravity vector). Because progressive overload and e1RM deltas depend on **session-to-session consistency** rather than cross-machine absolutes, IronTrack stores optional `baseWeightKg` and `weightNote` metadata as visible guidance plus an optional `+base` helper button instead of silently mutating user-logged weights.
+

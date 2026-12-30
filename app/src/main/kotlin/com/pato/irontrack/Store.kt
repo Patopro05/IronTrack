@@ -10,7 +10,7 @@ import java.io.File
 object Store {
     private const val FILE_NAME = "irontrack.json"
     private const val DRAFT_FILE = "active_draft.json"
-    private const val CURRENT_SCHEMA = 2
+    private const val CURRENT_SCHEMA = 3
 
     @Synchronized
     fun load(context: Context): AppState {
@@ -154,6 +154,7 @@ object Store {
         put("lastCheckInMs", s.lastCheckInMs)
         put("lastWorkoutMs", s.lastWorkoutMs)
         put("silentSkipCount", s.silentSkipCount)
+        put("excludedExerciseIds", JSONArray(s.excludedExerciseIds.toList()))
 
         put("equipment", JSONArray().apply {
             s.equipment.forEach { eq ->
@@ -162,6 +163,8 @@ object Store {
                     put("name", eq.name)
                     put("style", eq.style)
                     put("enabled", eq.enabled)
+                    put("baseWeightKg", eq.baseWeightKg)
+                    put("weightNote", eq.weightNote)
                 })
             }
         })
@@ -267,7 +270,9 @@ object Store {
                         id = o.getString("id"),
                         name = o.getString("name"),
                         style = o.optString("style", ""),
-                        enabled = o.optBoolean("enabled", true)
+                        enabled = o.optBoolean("enabled", true),
+                        baseWeightKg = o.optDouble("baseWeightKg", 0.0),
+                        weightNote = o.optString("weightNote", "")
                     )
                 )
             }
@@ -277,11 +282,30 @@ object Store {
 
         // Schema v2 migration: auto-add newly introduced gym machines to existing saves once.
         val schemaVer = root.optInt("schemaVersion", 1)
+        val defaultsById = Catalog.defaultEquipment().associateBy { it.id }
         if (schemaVer < 2) {
             val existingIds = equipment.map { it.id }.toSet()
             Catalog.defaultEquipment()
                 .filter { it.id in setOf("hip_abductor_adductor", "seated_calf") && it.id !in existingIds }
                 .forEach { equipment.add(it) }
+        }
+        // Schema v3 migration: add Glute Kickback Machine, refresh multi-stack/combo gear metadata + base weights.
+        if (schemaVer < 3) {
+            val existingIds = equipment.map { it.id }.toSet()
+            defaultsById["glute_kickback"]?.let { if (it.id !in existingIds) equipment.add(it) }
+            val refreshIds = setOf("bench_decline", "cables", "leg_ext", "leg_press", "seated_calf", "barbell_free", "smith")
+            for (i in equipment.indices) {
+                val eq = equipment[i]
+                val def = defaultsById[eq.id]
+                if (eq.id in refreshIds && def != null) {
+                    equipment[i] = eq.copy(
+                        name = def.name,
+                        style = def.style,
+                        baseWeightKg = if (eq.baseWeightKg == 0.0) def.baseWeightKg else eq.baseWeightKg,
+                        weightNote = if (eq.weightNote.isBlank()) def.weightNote else eq.weightNote
+                    )
+                }
+            }
         }
 
         val custom = mutableListOf<Exercise>()
@@ -382,6 +406,12 @@ object Store {
             }
         }
 
+        val excluded = if (root.has("excludedExerciseIds")) {
+            parseStrings(root.optJSONArray("excludedExerciseIds")).toMutableSet()
+        } else {
+            mutableSetOf("bench_hip_thrust", "smith_hip_thrust")
+        }
+
         return AppState(
             equipment = equipment,
             customExercises = custom,
@@ -390,7 +420,8 @@ object Store {
             weeklyDaysGoal = root.optInt("weeklyDaysGoal", 4).coerceIn(2, 6),
             lastCheckInMs = root.optLong("lastCheckInMs", System.currentTimeMillis()),
             lastWorkoutMs = root.optLong("lastWorkoutMs", 0L),
-            silentSkipCount = root.optInt("silentSkipCount", 0)
+            silentSkipCount = root.optInt("silentSkipCount", 0),
+            excludedExerciseIds = excluded
         )
     }
 

@@ -28,8 +28,8 @@ Captured directly on a Samsung Galaxy A06 (`SM-A065M`, Android 16 / API 36):
 
 - **Evidence-Based Hypertrophy Engine**: Implements Renaissance Periodization (`MEV` / `MAV`) weekly volume landmarks, fractional EMG/RP muscle weighting, sports-science hourly recovery curves (`36h` / `48h` / `54h` / `72h`), Schoenfeld compound vs. isolation rest intervals (`120-150s` vs. `60-90s`), and dynamic double progression (`LEVEL UP`, `PUSH REPS`, `HOLD`).
 - **Sculpted Vector Anatomy Map**: Renders an interactive Anterior + Posterior anatomical muscle map directly on an Android `Canvas` via AndroidX `PathParser` and exact `Region` hit-testing across three modes: **7-Day Volume**, **Hourly Recovery %**, and **Single-Exercise Preview**.
-- **63 Offline Animated Exercise Demos**: Bundles compressed 2-frame Start/Peak motion loops (`1.77 MB` total) across all 63 built-in exercises — playable mid-workout with zero internet access.
-- **Dynamic Gym Equipment Catalog**: Pre-configured with 19 real-world gym machines (benches, dumbbells, kettlebells, cables, pec deck, leg press, leg extension, lying leg curl, abductor/adductor, seated calf raise, preacher curl, smith machine, free squat barbell, pull-up bar, etc.). Toggling or adding gear immediately re-routes routines and exercise swap suggestions.
+- **69 Offline Animated Exercise Demos**: Bundles compressed 2-frame Start/Peak motion loops across all 69 built-in exercises — playable mid-workout with zero internet access.
+- **Dynamic Gym Equipment Catalog**: Pre-configured with 20 real-world gym machines (flat/incline/x3 decline benches, dumbbells, kettlebells, 5-stack cable jungle, pec deck, 45 deg leg press, dual leg extension/seated curl, lying leg curl, abductor/adductor, glute kickback machine, seated calf raise Costurera, preacher curl, smith machine, free squat barbell, pull-up bar, etc.). Toggling gear or hiding disliked exercises immediately re-routes routines and swap suggestions.
 - **24h Silent Watchdog & Adaptive Rescheduling**: Native `AlarmManager` + `BroadcastReceiver` checks daily training adherence. Tapping **No, shift week** in the notification silently shifts remaining sessions forward in the background without launching an Activity; tapping **Yes, log workout** opens directly into the backdated/freestyle workout logger.
 - **Private Strength Evolution**: Tracks per-lift Epley estimated 1RM progression, bonus reps above target, personal records, and private per-muscle tiers (`WOOD` through `TITAN`) with zero social feeds or leaderboards.
 
@@ -47,12 +47,12 @@ flowchart TB
 
     subgraph Domain["Sports-Science & Planning Engine"]
         ENG["Engine.kt<br/>RP MEV/MAV | Hourly Recovery | Double Progression | 1RM Rank"]
-        CAT["Catalog.kt<br/>19 Gear Items | 63 Fractional-Weight Exercises"]
+        CAT["Catalog.kt<br/>20 Gear Items | 69 Fractional-Weight Exercises"]
         MOD["Models.kt<br/>Flat Immutable Domain Structs"]
     end
 
     subgraph System["Offline Persistence & Background Watchdog"]
-        STR["Store.kt<br/>Atomic JSON + Schema v2 Migration"]
+        STR["Store.kt<br/>Atomic JSON + Active Draft + Schema v3 Migration"]
         RCV["CheckInReceiver.kt<br/>24h AlarmManager | Silent Week Shift"]
         AST["assets/<br/>body_paths.json (65 KB) + demos/ (1.77 MB)"]
     end

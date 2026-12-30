@@ -28,7 +28,9 @@ data class Equipment(
     val id: String,
     val name: String,
     val style: String,
-    val enabled: Boolean = true
+    val enabled: Boolean = true,
+    val baseWeightKg: Double = 0.0,
+    val weightNote: String = ""
 )
 
 data class Exercise(
@@ -140,7 +142,8 @@ data class AppState(
     var weeklyDaysGoal: Int = 4,
     var lastCheckInMs: Long = 0L,
     var lastWorkoutMs: Long = 0L,
-    var silentSkipCount: Int = 0
+    var silentSkipCount: Int = 0,
+    val excludedExerciseIds: MutableSet<String> = mutableSetOf("bench_hip_thrust", "smith_hip_thrust")
 )
 
 // Auto-saved in-progress workout snapshot so OS background kills (e.g. Spotify switch) never wipe active sets.

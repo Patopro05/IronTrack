@@ -8,22 +8,39 @@ object Catalog {
     fun defaultEquipment(): MutableList<Equipment> = mutableListOf(
         Equipment("bench_flat", "Flat Bench", "Standard horizontal bench", true),
         Equipment("bench_incline", "Incline Bench", "Adjustable 30-45 deg", true),
-        Equipment("bench_decline", "Decline Bench", "Declined press / abs bench", true),
+        Equipment("bench_decline", "Decline Benches (x3)", "2 crunch/DB decline benches + 1 barbell decline press", true),
         Equipment("dumbbells", "Dumbbells", "Free dumbbell pairs", true),
         Equipment("kettlebells", "Kettlebells", "Single / pair kettlebells", true),
-        Equipment("cables", "Cable Machine", "Pulley stack + bars/rope", true),
+        Equipment("cables", "5-Stack Cable Jungle", "Lat pulldown, seated row, high pulley & dual crossover towers", true),
         Equipment("pec_deck", "Pec Deck", "Chest fly / rear delt machine", true),
-        Equipment("leg_press", "Leg Press", "Sled leg press machine", true),
+        Equipment(
+            "leg_press", "Leg Press", "45 deg sled leg press machine", true,
+            baseWeightKg = 0.0,
+            weightNote = "45 deg sled (~71% effective load) - log plates loaded consistently"
+        ),
         Equipment("shoulder_machine", "Shoulder Press Machine", "Guided overhead machine", true),
         Equipment("chair", "Normal Chair", "Seated support / split squats", true),
-        Equipment("pullup_bar", "Pull-Up Bar", "Overhead pull-up / hang bar", true),
-        Equipment("leg_ext", "Leg Extension Machine", "Seated quad extension", true),
+        Equipment("pullup_bar", "Pull-Up Bar", "Overhead pull-up / multi-grip cable bridge bar", true),
+        Equipment("leg_ext", "Leg Extension / Seated Curl", "Dual seated quad extension & seated hamstring curl", true),
         Equipment("leg_curl", "Lying Leg Curl", "Prone hamstring curl machine", true),
         Equipment("hip_abductor_adductor", "Abductor / Adductor Machine", "Seated outer & inner thigh machine", true),
-        Equipment("seated_calf", "Seated Calf Raise (Costurera)", "Plate-loaded knee-pad calf machine", true),
+        Equipment("glute_kickback", "Glute Kickback Machine", "Pin-stack standing rear leg kickback", true),
+        Equipment(
+            "seated_calf", "Seated Calf Raise (Costurera)", "Plate-loaded knee-pad calf machine", true,
+            baseWeightKg = 11.3,
+            weightNote = "Empty machine base = 11.3 kg (25 lb) - log plates only or total consistently"
+        ),
         Equipment("preacher", "Preacher Curl (Predicador)", "Bicep pad curl machine", true),
-        Equipment("smith", "Smith Machine", "Guided vertical barbell rail", true),
-        Equipment("barbell_free", "Free Squat Barbell", "Barra libre / squat rack", true),
+        Equipment(
+            "smith", "Smith Machine", "Guided vertical barbell rail", true,
+            baseWeightKg = 0.0,
+            weightNote = "Counterbalanced rail varies (7-11 kg) - log plates consistently"
+        ),
+        Equipment(
+            "barbell_free", "Free Squat Barbell", "Barra libre / squat rack", true,
+            baseWeightKg = 20.0,
+            weightNote = "Standard Olympic barbell = 20 kg (45 lb)"
+        ),
         Equipment("bodyweight", "Bodyweight", "No machine needed", true)
     )
 
@@ -56,6 +73,13 @@ object Catalog {
             listOf("bench_decline", "dumbbells"), 3, 10, 12, 75,
             "Lock shins securely. Press over lower sternum; minimal shoulder strain.",
             "Head rush on decline? Swap to High-to-Low Cable Fly."
+        ),
+        Exercise(
+            "bb_decline_press", "Barbell Decline Bench Press", Muscle.CHEST, "Lower Chest Heavy Compound",
+            mapOf(Muscle.CHEST to 1.0, Muscle.TRICEPS to 0.45, Muscle.SHOULDERS to 0.25),
+            listOf("bench_decline", "barbell_free"), 3, 8, 12, 120,
+            "Lock legs firmly, grip just outside shoulders. Lower bar smoothly to lower chest and drive straight up.",
+            "No spotter? Swap to Decline Dumbbell Press or High-to-Low Cable Fly."
         ),
         Exercise(
             "pec_deck_fly", "Pec Deck Fly", Muscle.CHEST, "Mid Chest Isolation",
@@ -109,11 +133,25 @@ object Catalog {
             "Use Cable Lat Pulldown with close underhand grip."
         ),
         Exercise(
-            "cable_lat_pulldown", "Cable Lat Pulldown", Muscle.BACK, "Lats (Width)",
+            "cable_lat_pulldown", "Cable Lat Pulldown (Wide)", Muscle.BACK, "Lats (Upper Width)",
             mapOf(Muscle.BACK to 1.0, Muscle.BICEPS to 0.35, Muscle.FOREARMS to 0.20),
             listOf("cables"), 4, 10, 12, 75,
-            "Slight 15 deg lean back, pull bar to upper chest leading with elbows, control stretch up.",
-            "High pulley busy? Use Pull-Up Bar or Single-Arm DB Row."
+            "Slight 15 deg lean back, pull wide bar to upper chest leading with elbows, control stretch up.",
+            "Wide bar busy? Use Close-Grip V-Bar Pulldown or Pull-Ups."
+        ),
+        Exercise(
+            "cable_close_grip_pulldown", "Close-Grip Lat Pulldown (V-Bar)", Muscle.BACK, "Lower Lats + Mid-Back Stretch",
+            mapOf(Muscle.BACK to 1.0, Muscle.BICEPS to 0.45, Muscle.FOREARMS to 0.25),
+            listOf("cables"), 3, 10, 12, 75,
+            "Neutral V-bar or close attachment on lat stack. Drive elbows straight down to ribs with chest tall.",
+            "Lat stack busy? Swap to Chin-Ups or Cable Seated Row."
+        ),
+        Exercise(
+            "cable_straight_arm_pulldown", "Straight-Arm Cable Pulldown", Muscle.BACK, "Pure Lat Isolation (High Stack)",
+            mapOf(Muscle.BACK to 1.0, Muscle.TRICEPS to 0.20, Muscle.CORE to 0.15),
+            listOf("cables"), 3, 12, 16, 60,
+            "Standing at high pulley with rope or straight bar. Hinge slightly, sweep straight arms down to hips squeezing lats.",
+            "High stack taken? Swap to Wide Lat Pulldown."
         ),
         Exercise(
             "cable_seated_row", "Cable Seated Row", Muscle.BACK, "Mid-Back Thickness (Rhomboids)",
@@ -222,7 +260,14 @@ object Catalog {
             mapOf(Muscle.SHOULDERS to 0.90, Muscle.TRAPS to 0.45, Muscle.BACK to 0.30),
             listOf("cables"), 3, 14, 18, 45,
             "Forehead-height rope, pull toward temples while spreading rope ends apart. Posture gold.",
-            "Taken? Use Reverse Pec Deck."
+            "Taken? Use Reverse Pec Deck or Cross-Cable Rear Delt Fly."
+        ),
+        Exercise(
+            "cable_crossover_rear_delt", "Cross-Cable Rear Delt Fly", Muscle.SHOULDERS, "Rear Delts (Dual Crossover)",
+            mapOf(Muscle.SHOULDERS to 1.0, Muscle.TRAPS to 0.30, Muscle.BACK to 0.20),
+            listOf("cables"), 3, 12, 16, 60,
+            "Between dual facing stacks at shoulder height, grab opposite cables without handles and sweep arms wide back.",
+            "Crossover busy? Swap to Reverse Pec Deck or Cable Face Pull."
         ),
         Exercise(
             "db_rear_delt_fly", "Seated Rear Delt DB Fly", Muscle.SHOULDERS, "Rear Delts (Free Weight)",
@@ -368,11 +413,18 @@ object Catalog {
 
         // ==================== HAMSTRINGS ====================
         Exercise(
+            "seated_leg_curl", "Seated Leg Curl", Muscle.HAMSTRINGS, "Stretched Hamstrings (Peak Hypertrophy)",
+            mapOf(Muscle.HAMSTRINGS to 1.0, Muscle.CALVES to 0.15),
+            listOf("leg_ext"), 4, 10, 15, 60,
+            "Lock lap pad tight over thighs (90 deg hip flexion maximizes hamstring stretch). Curl heels deep under seat, slow 3s return.",
+            "Combo machine busy? Swap to Lying Leg Curl or Dumbbell RDL."
+        ),
+        Exercise(
             "lying_leg_curl", "Lying Leg Curl", Muscle.HAMSTRINGS, "Knee-Flexion Hamstrings Isolation",
             mapOf(Muscle.HAMSTRINGS to 1.0, Muscle.CALVES to 0.15),
             listOf("leg_curl"), 4, 10, 15, 60,
             "Press hips hard into bench (zero butt lift), curl fully, slow 3s lower.",
-            "Busy? Swap to Dumbbell RDL."
+            "Busy? Swap to Seated Leg Curl or Dumbbell RDL."
         ),
         Exercise(
             "db_rdl", "Dumbbell Romanian Deadlift", Muscle.HAMSTRINGS, "Hip-Hinge Hamstrings + Glutes",
@@ -405,32 +457,39 @@ object Catalog {
 
         // ==================== GLUTES ====================
         Exercise(
-            "bench_hip_thrust", "Dumbbell Hip Thrust", Muscle.GLUTES, "Glute Max Peak Contraction",
-            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.30, Muscle.QUADS to 0.20),
-            listOf("bench_flat", "dumbbells"), 3, 12, 15, 75,
-            "Shoulder blades on flat bench, chin tucked, drive heels down, full glute lock 1s at top.",
-            "Setup annoying? Use Smith Hip Thrust or Cable Pull-Through."
-        ),
-        Exercise(
-            "smith_hip_thrust", "Smith Machine Hip Thrust", Muscle.GLUTES, "Heavy Glute Overload",
-            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.30),
-            listOf("smith", "bench_flat"), 3, 10, 14, 75,
-            "Pad bar across hips, shins vertical at top, squeeze glutes hard without hyperextending spine.",
-            "Swap to Dumbbell Hip Thrust or Cable Pull-Through."
-        ),
-        Exercise(
-            "cable_pullthrough", "Cable Pull-Through", Muscle.GLUTES, "Glutes + Hinge Stretch",
-            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.45),
-            listOf("cables"), 3, 12, 15, 60,
-            "Step forward from low rope pulley, hinge hips back letting rope pull through, snap upright.",
-            "Cables busy? Do Dumbbell Hip Thrust."
+            "machine_glute_kickback", "Glute Kickback Machine", Muscle.GLUTES, "Glute Max Isolation (Rear Kick Stack)",
+            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.30, Muscle.CORE to 0.15),
+            listOf("glute_kickback"), 3, 12, 16, 60,
+            "Brace chest/hands firmly, keep torso locked (zero lower-back arch). Drive heel smoothly back and squeeze glute 1s at full extension.",
+            "Kickback busy? Swap to Cable Pull-Through or Hip Abduction."
         ),
         Exercise(
             "hip_abduction", "Hip Abduction (Abductores)", Muscle.GLUTES, "Outer Glutes (Glute Medius)",
             mapOf(Muscle.GLUTES to 1.0),
             listOf("hip_abductor_adductor"), 3, 12, 16, 60,
             "Sit upright or lean slightly forward, pads outside knees. Push knees wide with control, pause 1s at peak.",
-            "Machine busy? Do Cable Lateral Kickback or Bulgarian Split Squat."
+            "Machine busy? Do Glute Kickback Machine or Bulgarian Split Squat."
+        ),
+        Exercise(
+            "cable_pullthrough", "Cable Pull-Through", Muscle.GLUTES, "Glutes + Hinge Stretch",
+            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.45),
+            listOf("cables"), 3, 12, 15, 60,
+            "Step forward from low rope pulley, hinge hips back letting rope pull through, snap upright.",
+            "Cables busy? Use Glute Kickback Machine."
+        ),
+        Exercise(
+            "bench_hip_thrust", "Dumbbell Hip Thrust", Muscle.GLUTES, "Glute Max Peak Contraction",
+            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.30, Muscle.QUADS to 0.20),
+            listOf("bench_flat", "dumbbells"), 3, 12, 15, 75,
+            "Shoulder blades on flat bench, chin tucked, drive heels down, full glute lock 1s at top.",
+            "Dislike setup? Use Glute Kickback Machine or Cable Pull-Through."
+        ),
+        Exercise(
+            "smith_hip_thrust", "Smith Machine Hip Thrust", Muscle.GLUTES, "Heavy Glute Overload",
+            mapOf(Muscle.GLUTES to 1.0, Muscle.HAMSTRINGS to 0.30),
+            listOf("smith", "bench_flat"), 3, 10, 14, 75,
+            "Pad bar across hips, shins vertical at top, squeeze glutes hard without hyperextending spine.",
+            "Swap to Glute Kickback Machine or Cable Pull-Through."
         ),
 
         // ==================== CORE ====================
@@ -504,7 +563,15 @@ object Catalog {
 
     fun availableExercises(state: AppState): List<Exercise> {
         val gear = enabledGearIds(state)
-        return allExercises(state).filter { isAvailable(it, gear) }
+        return allExercises(state).filter { isAvailable(it, gear) && it.id !in state.excludedExerciseIds }
+    }
+
+    fun machineBaseInfo(state: AppState, gearIds: List<String>): Pair<Double, String> {
+        val map = state.equipment.associateBy { it.id }
+        val gear = gearIds.mapNotNull { map[it] }
+        val baseKg = gear.firstOrNull { it.baseWeightKg > 0.0 }?.baseWeightKg ?: 0.0
+        val note = gear.firstOrNull { it.weightNote.isNotBlank() }?.weightNote ?: ""
+        return baseKg to note
     }
 
     fun findById(state: AppState, id: String): Exercise? =

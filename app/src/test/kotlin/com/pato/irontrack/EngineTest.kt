@@ -25,8 +25,8 @@ class EngineTest {
     @Test
     fun catalogIntegrity_allExercisesReferenceValidGearAndWeights() {
         val gearIds = Catalog.defaultEquipment().map { it.id }.toSet()
-        assertEquals(19, gearIds.size)
-        assertEquals(63, Catalog.builtInExercises.size)
+        assertEquals(20, gearIds.size)
+        assertEquals(69, Catalog.builtInExercises.size)
 
         val seenIds = mutableSetOf<String>()
         for (ex in Catalog.builtInExercises) {
@@ -222,5 +222,22 @@ class EngineTest {
         assertEquals(110.2, Engine.kgToLb(50.0), 0.05)
         assertEquals(20.4, Engine.lbToKg(45.0), 0.05)
         assertEquals(45.4, Engine.lbToKg(100.0), 0.05)
+    }
+
+    @Test
+    fun excludedExercises_skipHipThrustsInPlansWhileKeepingHistoryLookup() {
+        val state = freshState()
+        val availIds = Catalog.availableExercises(state).map { it.id }.toSet()
+        assertTrue("bench_hip_thrust" !in availIds)
+        assertTrue("smith_hip_thrust" !in availIds)
+        assertTrue("machine_glute_kickback" in availIds)
+        assertTrue("seated_leg_curl" in availIds)
+        // Historical logs referencing hidden exercises remain resolvable via findById.
+        assertNotNull(Catalog.findById(state, "bench_hip_thrust"))
+
+        // Costurera base weight metadata is present without altering logged numbers.
+        val (baseKg, note) = Catalog.machineBaseInfo(state, listOf("seated_calf"))
+        assertEquals(11.3, baseKg, 0.01)
+        assertTrue(note.contains("11.3 kg"))
     }
 }

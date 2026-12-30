@@ -701,6 +701,11 @@ class MainActivity : Activity() {
                 val pColor = if (adv.badge == "LEVEL UP") cGreen else cGoldDeep
                 card.addView(makeText("${adv.badge}: ${adv.message}", 11f, pColor, bold = true))
             }
+            val (machineBaseKg, machineWeightNote) = Catalog.machineBaseInfo(state, ex.gearIds)
+            if (machineWeightNote.isNotBlank()) {
+                addSpace(3, card)
+                card.addView(makeText("NOTE: $machineWeightNote", 11f, cMuted))
+            }
 
             addSpace(8, card)
             val ctrlRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -913,6 +918,16 @@ class MainActivity : Activity() {
                     }
                 }
                 setActionRow.addView(removeSetBtn)
+            }
+            if (machineBaseKg > 0.0) {
+                addHSpace(8, setActionRow)
+                val addBaseBtn = makeChipButton("+${Engine.formatWeight(machineBaseKg)}kg Base", cGoldTint, cGoldDeep, cBorderStrong) {
+                    block.sets.forEach { s -> s.weightKg = ((s.weightKg + machineBaseKg) * 10.0).roundToInt() / 10.0 }
+                    persistActiveDraft()
+                    render(scrollToTop = false)
+                    Toast.makeText(this, "Added ${Engine.formatWeight(machineBaseKg)} kg empty machine base", Toast.LENGTH_SHORT).show()
+                }
+                setActionRow.addView(addBaseBtn)
             }
             card.addView(setActionRow)
 
@@ -1342,6 +1357,8 @@ class MainActivity : Activity() {
         val existing = index?.let { state.equipment[it] }
         var nameStr = existing?.name ?: ""
         var styleStr = existing?.style ?: ""
+        var baseKgStr = if ((existing?.baseWeightKg ?: 0.0) > 0.0) Engine.formatWeight(existing!!.baseWeightKg) else ""
+        var weightNoteStr = existing?.weightNote ?: ""
 
         showBottomSheet(
             if (existing == null) "Add Gym Machine" else "Edit Machine",
@@ -1355,18 +1372,32 @@ class MainActivity : Activity() {
             sheet.addView(makeText("STYLE / NOTES", 11f, cMuted, bold = true))
             addSpace(4, sheet)
             sheet.addView(makeStyledInput(styleStr, "e.g. Plate-loaded 45 deg") { styleStr = it })
+            addSpace(10, sheet)
+
+            sheet.addView(makeText("EMPTY BASE WEIGHT KG (OPTIONAL REFERENCE)", 11f, cMuted, bold = true))
+            addSpace(4, sheet)
+            sheet.addView(makeStyledInput(baseKgStr, "e.g. 11.3 for Costurera, 20 for Olympic Bar") { baseKgStr = it }.apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            })
+            addSpace(10, sheet)
+
+            sheet.addView(makeText("WEIGHT CONSISTENCY NOTE (OPTIONAL)", 11f, cMuted, bold = true))
+            addSpace(4, sheet)
+            sheet.addView(makeStyledInput(weightNoteStr, "e.g. Log plates loaded consistently") { weightNoteStr = it })
             addSpace(14, sheet)
 
             sheet.addView(makePrimaryButton("Save Machine") {
                 val n = nameStr.trim()
                 if (n.isEmpty()) return@makePrimaryButton
                 val st = styleStr.trim()
+                val bKg = baseKgStr.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+                val wNote = weightNoteStr.trim()
                 if (existing == null) {
                     state.equipment.add(
-                        Equipment("gear_${System.currentTimeMillis()}", n, st.ifEmpty { "Custom gym machine" }, true)
+                        Equipment("gear_${System.currentTimeMillis()}", n, st.ifEmpty { "Custom gym machine" }, true, bKg, wNote)
                     )
                 } else {
-                    state.equipment[index] = existing.copy(name = n, style = st)
+                    state.equipment[index] = existing.copy(name = n, style = st, baseWeightKg = bKg, weightNote = wNote)
                 }
                 Engine.ensureWeekPlan(state)
                 Store.save(this, state)
@@ -1399,7 +1430,7 @@ class MainActivity : Activity() {
     // Bottom sheet showing animated offline 2-frame demo + mini muscle anatomy + form cues.
     private fun showExerciseDemoSheet(ex: Exercise) {
         val restS = Engine.recommendedRestSec(ex)
-        showBottomSheet(ex.name, "${ex.targetDetail}  |  ${Catalog.gearNames(state, ex.gearIds)}") { _, sheet ->
+        showBottomSheet(ex.name, "${ex.targetDetail}  |  ${Catalog.gearNames(state, ex.gearIds)}") { dlg, sheet ->
             val maxH = (resources.displayMetrics.heightPixels * 0.62f).roundToInt()
             val sc = ScrollView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, maxH)
@@ -1432,6 +1463,27 @@ class MainActivity : Activity() {
             addSpace(4, infoBox)
             infoBox.addView(makeText("SWAP TIP: ${ex.swapTip}", 12f, cMuted))
             col.addView(infoBox)
+            addSpace(10, col)
+
+            val isExcluded = ex.id in state.excludedExerciseIds
+            col.addView(
+                makeSubtleOutlineButton(
+                    if (isExcluded) "Re-enable in Auto-Plans" else "Hide from Auto-Plans",
+                    if (isExcluded) cGreen else cRed
+                ) {
+                    if (isExcluded) state.excludedExerciseIds.remove(ex.id)
+                    else state.excludedExerciseIds.add(ex.id)
+                    Engine.ensureWeekPlan(state)
+                    Store.save(this, state)
+                    dlg.dismiss()
+                    render(scrollToTop = false)
+                    Toast.makeText(
+                        this,
+                        if (isExcluded) "Re-enabled ${ex.name} in plans" else "Hidden ${ex.name} from auto-plans",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
 
             sc.addView(col)
             sheet.addView(sc)
@@ -1900,6 +1952,9 @@ class MainActivity : Activity() {
             }
             info.addView(makeText(eq.name, 14f, if (eq.enabled) cText else cMuted, bold = true))
             info.addView(makeText(eq.style.ifBlank { "Gym equipment" }, 12f, cMuted))
+            if (eq.baseWeightKg > 0.0) {
+                info.addView(makeText("Empty base: ${Engine.formatWeight(eq.baseWeightKg)} kg (${Engine.formatWeight(Engine.kgToLb(eq.baseWeightKg))} lb)", 11f, cGoldDeep, bold = true))
+            }
             row.addView(info)
 
             row.addView(makeChipButton("Edit", cCard, cText, cBorder) {

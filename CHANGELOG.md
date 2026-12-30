@@ -3,6 +3,17 @@
 All notable changes to IronTrack are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [4.2.0] - 2026-12-29
+
+### Added
+- **Glute Kickback Machine** (`glute_kickback` + `machine_glute_kickback`) as the primary glute-max isolation in auto-plans.
+- **Exercise Exclusion (`excludedExerciseIds`)** with 1-tap `Hide from Auto-Plans` / `Re-enable in Auto-Plans` inside the Demo & Science sheet (Hip Thrusts excluded by default while keeping historical logs 100% resolvable).
+- **Seated Leg Curl** (`seated_leg_curl`, mapped to the dual Leg Extension / Seated Curl combo machine) prioritized per Maeo et al. (2021) stretched-position hamstring hypertrophy findings.
+- **5-Stack Cable Jungle** expansion: `Close-Grip Lat Pulldown (V-Bar)`, `Straight-Arm Cable Pulldown`, and `Cross-Cable Rear Delt Fly`.
+- **Barbell Decline Bench Press** (`bb_decline_press`) mapped to the 3-bench decline setup.
+- **Machine Base-Weight Reference Metadata** (`baseWeightKg` + `weightNote` on `Equipment`, editable in Gear tab) with non-intrusive consistency notes (e.g., 45 deg Leg Press sled, 11.3 kg empty Costurera lever) and optional `+base` helper chip without silently altering user-entered weights.
+- 12 new compressed offline Start/Peak demo frames (now **69/69 exercises** with offline animated form demos) and Schema v3 non-destructive auto-migration.
+
 ## [4.1.0] - 2026-12-29
 
 ### Added
