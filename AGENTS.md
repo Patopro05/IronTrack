@@ -10,7 +10,7 @@
 - `Models.kt`: Data structs (Muscle, Equipment, Exercise, SetLog, ExerciseLog, WorkoutLog, DayPlan, AppState).
 - `Catalog.kt`: Default gym gear (20 items incl. Glute Kickback, 5-Stack Cable Jungle, Dual Leg Ext/Seated Curl, Costurera + baseWeightKg/weightNote) + 69 recomp exercises with fractional muscle weights (RP/EMG style) + sub-target tags + `excludedExerciseIds` filter.
 - `Store.kt`: Atomic JSON load/save (`filesDir/irontrack.json`) + real-time active workout draft (`active_draft.json`) + corrupt-file backup protection. Schema v3 auto-migrates newly added default gear, base-weight metadata, and default excluded exercises.
-- Backup rule: Always pull `irontrack.json` into gitignored `local_data/snapshots/` before/during updates; never commit `local_data/` or wipe user logs.
+- Backup rule: Always pull `irontrack.json` into gitignored `local_data/snapshots/` before/during updates; keep personal roadmap/suggestions in gitignored `local_data/roadmap_and_suggestions.md`; never commit `local_data/` or wipe user logs.
 - `Engine.kt`: RP MEV/MAV volume landmarks, hourly muscle-specific recovery % (36h/48h/54h/72h), Schoenfeld compound/isolation rest intervals (120-150s / 60-90s), dynamic double progression, private per-muscle tiers (`WOOD`..`TITAN`), predictive next-session recommender.
 - `MuscleBodyView.kt` + `assets/body_paths.json`: MIT sculpted Front+Back SVG vector anatomy (`VOLUME`, `RECOVERY`, `SINGLE_EXERCISE` mini preview).
 - `ExerciseDemoView.kt` + `assets/demos/`: Offline compressed 2-frame Start/Peak animated motion demos for all 69 exercises (sourced from `free-exercise-db`).

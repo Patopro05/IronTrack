@@ -14,9 +14,9 @@ IronTrack is structured as a single-module native Android application with zero 
 ## Module Breakdown
 
 - **`Models.kt`**: Flat immutable data classes (`Muscle`, `Equipment`, `Exercise`, `SetLog`, `ExerciseLog`, `WorkoutLog`, `DayPlan`, `MuscleStat`, `ProgressionAdvice`, `NextRecommendation`, `StrengthRank`, `AppState`).
-- **`Catalog.kt`**: Curated default equipment catalog (19 items) and 63 hypertrophy/body-recomposition exercises with fractional muscle weights and sub-target anatomy descriptors.
+- **`Catalog.kt`**: Curated default equipment catalog (20 items with optional `baseWeightKg` and `weightNote` metadata) and 69 hypertrophy/body-recomposition exercises with fractional muscle weights, sub-target anatomy descriptors, and `excludedExerciseIds` auto-plan filtering.
 - **`Engine.kt`**: Pure, stateless functions operating on `AppState` (zero Android framework imports, enabling fast JVM unit testing).
-- **`Store.kt`**: Synchronized atomic JSON persistence (`irontrack.json.tmp` -> atomic rename to `irontrack.json`) shared safely between `MainActivity` and `CheckInReceiver`, with schema versioning (`CURRENT_SCHEMA = 2`) for non-destructive gear migrations.
+- **`Store.kt`**: Synchronized atomic JSON persistence (`irontrack.json.tmp` -> atomic rename to `irontrack.json`), real-time active workout draft persistence (`active_draft.json`), corruption-safe raw backups, and Schema v3 non-destructive migrations shared safely between `MainActivity` and `CheckInReceiver`.
 - **`MuscleBodyView.kt`**: Custom Android `View` that parses `assets/body_paths.json` once into a cached singleton using `PathParser`, renders scaled Anterior + Posterior SVG geometry with dynamic status interpolation, and performs exact `Region` hit-testing on touch events.
 - **`ExerciseDemoView.kt`**: Lifecycle-aware `FrameLayout` that decodes 2-frame Start/Peak assets from `assets/demos/` and loops them on a 900ms `Handler` ticker, releasing timers cleanly on `onDetachedFromWindow()`.
 - **`CheckInReceiver.kt`**: Handles 24h `AlarmManager` broadcasts, boot re-arming, and silent background rescheduling.
