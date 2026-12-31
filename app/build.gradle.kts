@@ -34,7 +34,7 @@ android {
 
 dependencies {
     // Minimal dep: NotificationCompat + WindowInsets only.
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.20.0")
 
     // Unit tests only (never packaged into APK).
     testImplementation("junit:junit:4.13.2")
