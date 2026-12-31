@@ -93,3 +93,13 @@ Personal records, average percentage gain across multi-session lifts, total logg
 - **Stretched-Position Hamstring Selection**: Seated Leg Curl (`seated_leg_curl`) is prioritized ahead of Lying Leg Curl based on Maeo et al. (2021), which demonstrated ~40% greater hamstring hypertrophy at ~90 deg hip flexion due to increased biarticular stretch.
 - **Machine Base Weight (Tare) Policy**: Plate-loaded machines have non-zero empty starting resistance (e.g., Seated Calf Raise lever = `11.3 kg`, 45 deg Leg Press sled = variable + `sin(45 deg) ~ 0.71` gravity vector). Because progressive overload and e1RM deltas depend on **session-to-session consistency** rather than cross-machine absolutes, IronTrack stores optional `baseWeightKg` and `weightNote` metadata as visible guidance plus an optional `+base` helper button instead of silently mutating user-logged weights.
 
+---
+
+## 8. Unified ULPPL Split & CNS Consecutive-Day Protection
+
+- **5-Day Hybrid Split (ULPPL)**: Following Jeff Nippard and Renaissance Periodization guidelines, 5-day programming uses **Push / Pull / Legs A (Quads) / Upper / Legs B (Hamstrings & Glutes)** rather than ad-hoc weak-point mashups. Every major muscle group achieves 2x/week stimulus while avoiding awkward joint/synergist collisions (such as training isolated triceps alongside heavy horizontal rowing and chest on random days).
+- **Rolling 7-Day Cap & CNS Streak Limit**: Local muscles recover in 36-72 hours, but the Central Nervous System (CNS) experiences systemic fatigue across consecutive heavy lifting days. IronTrack inspects logged workout history to enforce two invariants simultaneously:
+  1. Never exceed `weeklyDaysGoal` sessions in any rolling 7-day window.
+  2. Cap consecutive training days (`maxConsecutiveDays`: `1` for 2d/wk, `2` for 3-4d/wk, `3` for 5-6d/wk) by inserting `Active Rest (CNS Recovery)` automatically.
+
+

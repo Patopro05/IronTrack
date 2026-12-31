@@ -10,7 +10,7 @@ import java.io.File
 object Store {
     private const val FILE_NAME = "irontrack.json"
     private const val DRAFT_FILE = "active_draft.json"
-    private const val CURRENT_SCHEMA = 3
+    private const val CURRENT_SCHEMA = 4
 
     @Synchronized
     fun load(context: Context): AppState {
@@ -23,8 +23,15 @@ object Store {
         }
         return try {
             val root = JSONObject(file.readText())
+            val oldSchema = root.optInt("schemaVersion", 1)
             val state = decodeState(root)
-            Engine.ensureWeekPlan(state)
+            if (oldSchema < 4) {
+                // Schema v4 migration: replace legacy "Recomp Weak Points" week plan with unified ULPPL history-aware schedule.
+                Engine.rebuildWeekPlan(state, keepCompletedToday = true)
+                save(context, state)
+            } else {
+                Engine.ensureWeekPlan(state)
+            }
             state
         } catch (_: Exception) {
             // Preserve unreadable raw file before fallback so history is never silently lost.

@@ -240,4 +240,48 @@ class EngineTest {
         assertEquals(11.3, baseKg, 0.01)
         assertTrue(note.contains("11.3 kg"))
     }
+
+    @Test
+    fun unifiedPlanner_enforcesCnsRestAfterFourDayStreakAndMatchesRecommendedSession() {
+        val state = freshState(weeklyDaysGoal = 5)
+        val today = Engine.todayEpochDay()
+        val bench = Catalog.builtInExercises.first { it.id == "db_flat_press" }
+        val curl = Catalog.builtInExercises.first { it.id == "seated_leg_curl" }
+
+        // Simulate Pato's real 4-day streak (Sat, Sun, Mon, Tue = today-4 .. today-1).
+        for (offset in 4 downTo 1) {
+            val ex = if (offset % 2 == 0) bench else curl
+            Engine.recordWorkout(
+                state,
+                "FREESTYLE",
+                "Day -$offset",
+                listOf(ExerciseLog(ex.id, ex.name, ex.primary, ex.muscles, List(3) { SetLog(40.0, 10, 10) })),
+                targetEpochDay = today - offset
+            )
+        }
+
+        // Today (Day 5 after 4 consecutive days) MUST be scheduled as a CNS Recovery rest day.
+        val todayPlan = Engine.todayPlan(state)
+        assertTrue("Expected rest day after 4-day streak, got: ${todayPlan.label}", todayPlan.exerciseIds.isEmpty())
+        assertTrue(todayPlan.label.contains("Rest"))
+
+        // No "Recomp Weak Points" spam anywhere in the 7-day plan.
+        assertTrue(state.weekPlan.none { it.label.contains("Weak Points") })
+
+        // Rolling 7-day training count must never exceed weeklyDaysGoal (5) across any planned day.
+        val allTrainedDays = state.logs.map { it.epochDay }.toMutableSet()
+        for (dp in state.weekPlan) {
+            if (dp.exerciseIds.isNotEmpty()) allTrainedDays.add(dp.epochDay)
+        }
+        for (dp in state.weekPlan) {
+            val rolling7 = allTrainedDays.count { it in (dp.epochDay - 6)..dp.epochDay }
+            assertTrue("Rolling 7d sessions ($rolling7) exceeded goal 5 on day ${dp.epochDay}", rolling7 <= 5)
+        }
+
+        // Recommended Next Session MUST match the exact next uncompleted training day in weekPlan.
+        val rec = Engine.recommendNextSession(state)
+        val nextPlanned = state.weekPlan.first { !it.completed && it.exerciseIds.isNotEmpty() }
+        assertEquals(nextPlanned.label, rec.title)
+        assertEquals(nextPlanned.exerciseIds, rec.exercises.map { it.id })
+    }
 }

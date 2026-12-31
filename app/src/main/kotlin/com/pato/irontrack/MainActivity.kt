@@ -375,18 +375,28 @@ class MainActivity : Activity() {
 
         val exercises = today.exerciseIds.mapNotNull { Catalog.findById(state, it) }
         if (exercises.isEmpty()) {
+            val streak = Engine.consecutiveStreakBefore(state)
+            val count7d = Engine.recent7dSessionCount(state)
+            val nextRec = Engine.recommendNextSession(state)
             val restBox = makeListBox()
-            restBox.addView(
-                makeText(
-                    "Recovery day. Walk, hydrate, hit protein -- or train neglected muscles below.",
-                    13f, cMuted
-                )
-            )
+            val restReason = if (streak >= Engine.maxConsecutiveDays(state.weeklyDaysGoal)) {
+                "You trained $streak days straight ($count7d/${state.weeklyDaysGoal} this week). Resting today protects CNS drive, joint recovery, and muscle growth."
+            } else {
+                "Weekly target on track ($count7d/${state.weeklyDaysGoal} sessions in 7d). Walk, hydrate, and hit protein today."
+            }
+            restBox.addView(makeText(restReason, 13f, cText))
+            if (nextRec.exercises.isNotEmpty()) {
+                addSpace(6, restBox)
+                restBox.addView(makeText("UP NEXT: ${nextRec.title}", 12f, cGoldDeep, bold = true))
+                restBox.addView(makeText(nextRec.reason, 11.5f, cMuted))
+            }
             todayCard.addView(restBox)
-            addSpace(12, todayCard)
-            todayCard.addView(makePrimaryButton("Generate Neglected-Muscle Session") {
-                startBonusNeglectedWorkout()
-            })
+            if (nextRec.exercises.isNotEmpty()) {
+                addSpace(12, todayCard)
+                todayCard.addView(makePrimaryButton("Train Early: ${nextRec.title}") {
+                    startPlannedSession(nextRec.title, nextRec.exercises)
+                })
+            }
         } else {
             exercises.forEachIndexed { i, ex ->
                 val row = makeListBox()
@@ -463,7 +473,7 @@ class MainActivity : Activity() {
         addSpace(3, noteCard)
         noteCard.addView(
             makeText(
-                "Fractional muscle science enabled: compounds credit primary movers 100% and helpers accurately (15%-60%) without falsely hiding neglected muscles.",
+                "Unified split engine: Today, Week, and Body Map share one history-aware ULPPL schedule that caps consecutive heavy days and respects your ${state.weeklyDaysGoal}d/wk target.",
                 12f, cText
             )
         )
@@ -534,21 +544,6 @@ class MainActivity : Activity() {
             startRestTimer(remainingSec, draft.restExerciseName.ifBlank { "Set" })
         }
         Toast.makeText(this, "Resumed your active workout", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun startBonusNeglectedWorkout() {
-        val topMuscles = Engine.computeMuscleStats(state).take(4).map { it.muscle }
-        val avail = Catalog.availableExercises(state)
-        val picked = mutableListOf<Exercise>()
-        for (m in topMuscles) {
-            val ex = avail.firstOrNull { it.primary == m && it.id !in picked.map { p -> p.id } }
-            if (ex != null) picked.add(ex)
-        }
-        if (picked.isEmpty()) {
-            Toast.makeText(this, "Enable at least one machine in Gear tab.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        startPlannedSession("Recomp Neglected Focus", picked)
     }
 
     private fun startFreestyleSession(epochDay: Long = Engine.todayEpochDay()) {

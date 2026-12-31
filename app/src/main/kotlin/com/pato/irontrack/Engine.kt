@@ -111,34 +111,76 @@ object Engine {
         }.sortedByDescending { it.neglectScore }
     }
 
-    // Predictive "Next Recommended Session" based on Recovery >= 80% + highest deficit below RP MEV/MAV.
+    // Single source of truth: Recommended Next Session ALWAYS matches the unified split planner.
     fun recommendNextSession(state: AppState): NextRecommendation {
-        val stats = computeMuscleStats(state)
-        val avail = Catalog.availableExercises(state)
-        val ready = stats.filter { it.recoveryPct >= 75 }.sortedByDescending { it.neglectScore }
-        val chosenStats = (if (ready.size >= 3) ready else stats).take(4)
-        val focus = chosenStats.map { it.muscle }
+        ensureWeekPlan(state)
+        val today = todayEpochDay()
+        val statsByMuscle = computeMuscleStats(state).associateBy { it.muscle }
+        val todaySlot = state.weekPlan.firstOrNull { it.epochDay == today }
+        val nextTrain = state.weekPlan.firstOrNull { !it.completed && it.exerciseIds.isNotEmpty() }
+            ?: state.weekPlan.firstOrNull { it.exerciseIds.isNotEmpty() }
 
-        val picked = mutableListOf<Exercise>()
-        for (m in focus) {
-            if (picked.size >= 5) break
-            val ex = avail.firstOrNull { it.primary == m && it.id !in picked.map { p -> p.id } }
-            if (ex != null) picked.add(ex)
-        }
-        for (m in focus) {
-            if (picked.size >= 5) break
-            val ex = avail.firstOrNull { it.primary == m && it.id !in picked.map { p -> p.id } }
-            if (ex != null) picked.add(ex)
+        if (nextTrain == null) {
+            return NextRecommendation("Rest & Recovery", "Enable gym machines in Gear tab.", emptyList(), emptyList())
         }
 
-        val top2 = chosenStats.take(2)
-        val title = "Smart Focus: " + top2.joinToString(" + ") { it.muscle.label }
-        val reason = top2.joinToString("  |  ") { st ->
-            val rec = "${st.recoveryPct}% recovered"
-            val vol = "${formatSets(st.sets7d)}/${st.mevSets} MEV"
-            "${st.muscle.label} ($rec, $vol)"
+        val exercises = nextTrain.exerciseIds.mapNotNull { Catalog.findById(state, it) }
+        val topMetrics = nextTrain.focus.distinct().take(3).joinToString("  |  ") { m ->
+            val st = statsByMuscle[m]
+            if (st == null) m.label else "${m.label} (${st.recoveryPct}% rec, ${formatSets(st.sets7d)}/${st.mevSets} MEV)"
         }
-        return NextRecommendation(title, reason, focus, picked)
+        val prefix = when {
+            nextTrain.epochDay == today -> "Today's plan: "
+            todaySlot != null && todaySlot.exerciseIds.isEmpty() && !todaySlot.completed -> {
+                val streak = consecutiveStreakBefore(state, today)
+                if (streak >= maxConsecutiveDays(state.weeklyDaysGoal)) {
+                    "Rest today ($streak-day streak). Next (${epochDayToLabel(nextTrain.epochDay)}): "
+                } else {
+                    "Rest today (${recent7dSessionCount(state, today)}/${state.weeklyDaysGoal} weekly goal). Next (${epochDayToLabel(nextTrain.epochDay)}): "
+                }
+            }
+            else -> "Next (${epochDayToLabel(nextTrain.epochDay)}): "
+        }
+        return NextRecommendation(
+            title = nextTrain.label,
+            reason = "$prefix$topMetrics",
+            focusMuscles = nextTrain.focus,
+            exercises = exercises
+        )
+    }
+
+    fun recent7dSessionCount(state: AppState, refDay: Long = todayEpochDay()): Int {
+        val trainedDays = state.logs
+            .filter { it.mode != "SKIPPED" && it.entries.isNotEmpty() }
+            .map { it.epochDay }
+            .toSet()
+        return trainedDays.count { it in (refDay - 6)..refDay }
+    }
+
+    fun consecutiveStreakBefore(state: AppState, day: Long = todayEpochDay()): Int {
+        val trainedDays = state.logs
+            .filter { it.mode != "SKIPPED" && it.entries.isNotEmpty() }
+            .map { it.epochDay }
+            .toSet()
+        return streakEndingBefore(trainedDays, day)
+    }
+
+    private fun streakEndingBefore(trainedDays: Set<Long>, day: Long): Int {
+        var streak = 0
+        var d = day - 1
+        while (d in trainedDays) {
+            streak++
+            d--
+        }
+        return streak
+    }
+
+    // Science-based CNS ceiling: max consecutive heavy training days before a mandatory recovery day.
+    fun maxConsecutiveDays(weeklyDaysGoal: Int): Int = when (weeklyDaysGoal) {
+        2 -> 1
+        3, 4 -> 2
+        5, 6 -> 3
+        else -> 2
     }
 
     fun formatSets(v: Double): String =
@@ -172,97 +214,160 @@ object Engine {
         }
     }
 
+    private data class SplitSlot(
+        val label: String,
+        val group: String, // "PUSH", "PULL", "LEGS", "UPPER", "FULL"
+        val pickOrder: List<Muscle>
+    ) {
+        val focus: List<Muscle> get() = pickOrder.distinct()
+    }
+
+    // Evidence-based coherent splits (Nippard / RP): 5d/wk uses ULPPL hybrid (zero random mashups).
+    private fun splitTemplates(weeklyDaysGoal: Int): List<SplitSlot> = when (weeklyDaysGoal) {
+        2 -> listOf(
+            SplitSlot("Full Body A (Quad & Push)", "FULL", listOf(Muscle.QUADS, Muscle.CHEST, Muscle.BACK, Muscle.SHOULDERS, Muscle.CORE)),
+            SplitSlot("Full Body B (Hinge & Pull)", "FULL", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.BACK, Muscle.BICEPS, Muscle.TRICEPS))
+        )
+        3 -> listOf(
+            SplitSlot("Push (Chest, Shoulders, Triceps)", "PUSH", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.CHEST, Muscle.CORE)),
+            SplitSlot("Pull (Back, Traps, Biceps)", "PULL", listOf(Muscle.BACK, Muscle.BACK, Muscle.TRAPS, Muscle.BICEPS, Muscle.FOREARMS)),
+            SplitSlot("Legs (Quads, Hamstrings, Glutes)", "LEGS", listOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.CALVES, Muscle.CORE))
+        )
+        5 -> listOf(
+            SplitSlot("Push (Chest, Shoulders, Triceps)", "PUSH", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.CHEST, Muscle.SHOULDERS)),
+            SplitSlot("Pull (Back, Traps, Biceps)", "PULL", listOf(Muscle.BACK, Muscle.BACK, Muscle.TRAPS, Muscle.BICEPS, Muscle.FOREARMS)),
+            SplitSlot("Legs A (Quads & Calves)", "LEGS", listOf(Muscle.QUADS, Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.CALVES, Muscle.CORE)),
+            SplitSlot("Upper (Chest, Back & Arms)", "UPPER", listOf(Muscle.CHEST, Muscle.BACK, Muscle.SHOULDERS, Muscle.BICEPS, Muscle.TRICEPS)),
+            SplitSlot("Legs B (Hamstrings & Glutes)", "LEGS", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.QUADS, Muscle.CALVES, Muscle.CORE))
+        )
+        6 -> listOf(
+            SplitSlot("Push A (Chest & Side Delts)", "PUSH", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.CHEST, Muscle.SHOULDERS)),
+            SplitSlot("Pull A (Lats & Biceps)", "PULL", listOf(Muscle.BACK, Muscle.BACK, Muscle.BICEPS, Muscle.TRAPS, Muscle.CORE)),
+            SplitSlot("Legs A (Quads & Calves)", "LEGS", listOf(Muscle.QUADS, Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.CALVES, Muscle.CORE)),
+            SplitSlot("Push B (Incline & Triceps)", "PUSH", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.TRICEPS, Muscle.CHEST)),
+            SplitSlot("Pull B (Mid-Back & Arms)", "PULL", listOf(Muscle.BACK, Muscle.TRAPS, Muscle.BICEPS, Muscle.FOREARMS, Muscle.CORE)),
+            SplitSlot("Legs B (Hamstrings & Glutes)", "LEGS", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.QUADS, Muscle.CALVES, Muscle.CORE))
+        )
+        else -> listOf(
+            SplitSlot("Upper A (Push Emphasis)", "UPPER", listOf(Muscle.CHEST, Muscle.BACK, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.BICEPS)),
+            SplitSlot("Lower A (Quads & Calves)", "LEGS", listOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.CALVES, Muscle.CORE)),
+            SplitSlot("Upper B (Pull Emphasis)", "UPPER", listOf(Muscle.BACK, Muscle.CHEST, Muscle.SHOULDERS, Muscle.BICEPS, Muscle.TRAPS)),
+            SplitSlot("Lower B (Hamstrings & Glutes)", "LEGS", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.QUADS, Muscle.CALVES, Muscle.CORE))
+        )
+    }
+
+    private fun inferGroupFromLog(log: WorkoutLog?): String {
+        if (log == null || log.entries.isEmpty()) return ""
+        val prims = log.entries.map { it.primary }.toSet()
+        val hasLegs = prims.any { it in setOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.GLUTES) }
+        val hasPush = Muscle.CHEST in prims || Muscle.TRICEPS in prims
+        val hasPull = Muscle.BACK in prims || Muscle.BICEPS in prims
+        return when {
+            hasLegs && !hasPush && !hasPull -> "LEGS"
+            hasPush && !hasPull -> "PUSH"
+            hasPull && !hasPush -> "PULL"
+            hasPush && hasPull -> "UPPER"
+            else -> ""
+        }
+    }
+
     fun rebuildWeekPlan(state: AppState, keepCompletedToday: Boolean = true) {
         val today = todayEpochDay()
         val existingToday = state.weekPlan.firstOrNull { it.epochDay == today && it.completed }
         val stats = computeMuscleStats(state)
-        val avail = Catalog.availableExercises(state)
-
-        data class SplitSlot(val label: String, val muscles: List<Muscle>)
-        val templates = when (state.weeklyDaysGoal) {
-            2 -> listOf(
-                SplitSlot("Full Body A", listOf(Muscle.QUADS, Muscle.CHEST, Muscle.BACK, Muscle.SHOULDERS, Muscle.CORE)),
-                SplitSlot("Full Body B", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.BACK, Muscle.BICEPS, Muscle.TRICEPS))
-            )
-            3 -> listOf(
-                SplitSlot("Push + Core", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.CORE)),
-                SplitSlot("Pull + Arms", listOf(Muscle.BACK, Muscle.BICEPS, Muscle.SHOULDERS, Muscle.CORE)),
-                SplitSlot("Legs Recomp", listOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.CALVES))
-            )
-            5 -> listOf(
-                SplitSlot("Upper Push", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS)),
-                SplitSlot("Lower Quad Focus", listOf(Muscle.QUADS, Muscle.GLUTES, Muscle.CALVES, Muscle.CORE)),
-                SplitSlot("Upper Pull", listOf(Muscle.BACK, Muscle.BICEPS, Muscle.SHOULDERS)),
-                SplitSlot("Lower Posterior", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.QUADS, Muscle.CORE)),
-                SplitSlot("Recomp Weak Points", stats.take(4).map { it.muscle })
-            )
-            6 -> listOf(
-                SplitSlot("Push A", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS)),
-                SplitSlot("Pull A", listOf(Muscle.BACK, Muscle.BICEPS, Muscle.CORE)),
-                SplitSlot("Legs A", listOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.CALVES)),
-                SplitSlot("Push B", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS)),
-                SplitSlot("Pull B", listOf(Muscle.BACK, Muscle.BICEPS, Muscle.CORE)),
-                SplitSlot("Legs + Glutes B", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.QUADS))
-            )
-            else -> listOf(
-                SplitSlot("Upper Push + Arms", listOf(Muscle.CHEST, Muscle.SHOULDERS, Muscle.TRICEPS, Muscle.BICEPS)),
-                SplitSlot("Lower Strength + Core", listOf(Muscle.QUADS, Muscle.HAMSTRINGS, Muscle.CALVES, Muscle.CORE)),
-                SplitSlot("Upper Pull + Chest", listOf(Muscle.BACK, Muscle.CHEST, Muscle.BICEPS, Muscle.SHOULDERS)),
-                SplitSlot("Lower Glutes + Posterior", listOf(Muscle.HAMSTRINGS, Muscle.GLUTES, Muscle.QUADS, Muscle.CORE))
-            )
-        }
-
-        // Prioritize slots whose muscles are both recovered and below MEV/MAV.
         val statMap = stats.associateBy { it.muscle }
-        val rankedTemplates = templates.sortedByDescending { slot ->
-            slot.muscles.sumOf { m ->
-                val st = statMap[m]
-                if (st == null) 50 else ((st.neglectScore * 0.6) + (st.recoveryPct * 0.4)).roundToInt()
-            } / slot.muscles.size.coerceAtLeast(1)
-        }
+        val avail = Catalog.availableExercises(state)
+        val templates = splitTemplates(state.weeklyDaysGoal)
+        val maxConsec = maxConsecutiveDays(state.weeklyDaysGoal)
 
-        val trainingOffsets: Set<Int> = when (state.weeklyDaysGoal) {
-            2 -> setOf(0, 3)
-            3 -> setOf(0, 2, 4)
-            5 -> setOf(0, 1, 2, 4, 5)
-            6 -> setOf(0, 1, 2, 3, 4, 5)
-            else -> setOf(0, 1, 3, 4)
-        }
+        // Include real logged training days so rolling 7-day volume & consecutive streaks are always respected.
+        val loggedDays = state.logs
+            .filter { it.mode != "SKIPPED" && it.entries.isNotEmpty() }
+            .map { it.epochDay }
+            .toSet()
+        val scheduledDays = loggedDays.toMutableSet()
 
+        val lastLoggedBeforeToday = state.logs
+            .filter { it.mode != "SKIPPED" && it.entries.isNotEmpty() && it.epochDay <= today }
+            .maxByOrNull { it.epochMs }
+        var prevDayGroup = if (lastLoggedBeforeToday != null && (today - lastLoggedBeforeToday.epochDay) <= 1L) {
+            inferGroupFromLog(lastLoggedBeforeToday)
+        } else ""
+
+        val remainingTemplates = templates.toMutableList()
         val usedRecently = mutableSetOf<String>()
         val newPlan = mutableListOf<DayPlan>()
-        var slotIdx = 0
 
         for (offset in 0..6) {
             val day = today + offset
-            if (offset == 0 && keepCompletedToday && existingToday != null) {
-                newPlan.add(existingToday)
-                continue
+            if (offset == 0 && keepCompletedToday && (existingToday != null || today in loggedDays)) {
+                val kept = existingToday ?: state.logs
+                    .lastOrNull { it.epochDay == today && it.mode != "SKIPPED" }
+                    ?.let { log ->
+                        DayPlan(
+                            epochDay = today,
+                            label = log.label,
+                            focus = log.entries.map { it.primary }.distinct(),
+                            exerciseIds = log.entries.map { it.exerciseId },
+                            completed = true,
+                            shifted = false
+                        )
+                    }
+                if (kept != null) {
+                    newPlan.add(kept)
+                    scheduledDays.add(today)
+                    prevDayGroup = inferGroupFromLog(lastLoggedBeforeToday)
+                    continue
+                }
             }
-            if (offset in trainingOffsets && slotIdx < rankedTemplates.size) {
-                val slot = rankedTemplates[slotIdx++]
-                val picked = pickExercisesForSlot(slot.muscles, avail, usedRecently)
+
+            // Check physiological caps: rolling 7d budget AND consecutive heavy-day CNS limit.
+            val rolling7 = scheduledDays.count { it in (day - 6)..day }
+            val streakBefore = streakEndingBefore(scheduledDays, day)
+            val canTrain = rolling7 < state.weeklyDaysGoal && streakBefore < maxConsec
+
+            if (canTrain && avail.isNotEmpty()) {
+                val pool = if (remainingTemplates.isNotEmpty()) remainingTemplates else templates.toMutableList()
+                // Rank candidate coherent split days by readiness (recovery) + volume deficit, avoiding back-to-back overlap.
+                val bestSlot = pool.maxBy { slot ->
+                    val distinctMuscles = slot.focus
+                    val avgRec = distinctMuscles.map { statMap[it]?.recoveryPct ?: 100 }.average()
+                    val avgNeg = distinctMuscles.map { statMap[it]?.neglectScore ?: 50 }.average()
+                    val fatiguedPenalty = if (offset <= 1 && distinctMuscles.take(2).any { (statMap[it]?.recoveryPct ?: 100) < 65 }) -40.0 else 0.0
+                    val repeatGroupPenalty = if (slot.group == prevDayGroup && slot.group != "FULL") -35.0 else 0.0
+                    (avgRec * 0.55) + (avgNeg * 0.45) + fatiguedPenalty + repeatGroupPenalty
+                }
+                remainingTemplates.remove(bestSlot)
+                val picked = pickExercisesForSlot(bestSlot.pickOrder, avail, usedRecently)
                 newPlan.add(
                     DayPlan(
                         epochDay = day,
-                        label = slot.label,
-                        focus = slot.muscles,
+                        label = bestSlot.label,
+                        focus = bestSlot.focus,
                         exerciseIds = picked.map { it.id },
                         completed = false,
                         shifted = false
                     )
                 )
+                scheduledDays.add(day)
+                prevDayGroup = bestSlot.group
             } else {
+                val restLabel = if (streakBefore >= maxConsec) {
+                    "Active Rest (CNS Recovery)"
+                } else {
+                    "Rest (${state.weeklyDaysGoal}/${state.weeklyDaysGoal} Weekly Goal)"
+                }
                 newPlan.add(
                     DayPlan(
                         epochDay = day,
-                        label = "Active Rest / Recovery",
+                        label = restLabel,
                         focus = emptyList(),
                         exerciseIds = emptyList(),
                         completed = false,
                         shifted = false
                     )
                 )
+                prevDayGroup = ""
             }
         }
 
@@ -286,7 +391,7 @@ object Engine {
                 usedRecently.add(fresh.id)
             }
         }
-        for (m in muscles) {
+        for (m in muscles.distinct()) {
             if (picked.size >= targetCount) break
             val extra = avail.firstOrNull { it.primary == m && it.id !in picked.map { p -> p.id } }
             if (extra != null) picked.add(extra)
@@ -406,7 +511,8 @@ object Engine {
                 shifted = false
             )
             if (idx >= 0) state.weekPlan[idx] = doneDay else state.weekPlan.add(0, doneDay)
-            if (mode == "FREESTYLE") rebuildWeekPlan(state, keepCompletedToday = true)
+            // Always rebalance remaining upcoming week so rolling 7d budget & consecutive-day rest stay accurate.
+            rebuildWeekPlan(state, keepCompletedToday = true)
         } else {
             rebuildWeekPlan(state, keepCompletedToday = true)
         }

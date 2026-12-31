@@ -3,6 +3,14 @@
 All notable changes to IronTrack are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [4.3.0] - 2026-12-30
+
+### Changed
+- **Unified Split Engine (Single Source of Truth)**: `Today`, `Week`, and `Body Map -> Recommended Next Session` now share one coherent split schedule with identical workout titles and exercise lists — eliminating split-brain discrepancies and removing the repetitive `Recomp Weak Points` mashup.
+- **Evidence-Based 5-Day ULPPL Hybrid Split**: Adopted Jeff Nippard / Renaissance Periodization 5-day structure (`Push`, `Pull`, `Legs A`, `Upper`, `Legs B`) for 2x/week muscle frequency with clean biomechanical synergy and anti-repeat group rotation.
+- **History-Aware Rolling 7-Day Budget & CNS Streak Protection**: `Engine.rebuildWeekPlan()` now reads actual logged training days to enforce both the user's rolling 7-day target (`<= weeklyDaysGoal`) and consecutive heavy-day CNS caps (`<= 3` consecutive days on 5-6d/wk splits), automatically inserting `Active Rest (CNS Recovery)` days instead of scheduling 6-7 straight days.
+- **Schema v4 Auto-Migration**: Automatically upgrades stale saved week plans to the unified ULPPL history-aware schedule without touching logged workouts or equipment.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added
